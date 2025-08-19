@@ -13,7 +13,7 @@
 
 **BookForge** transforms static content into immersive, **interactive digital books** with **realistic 3D page-turning animations**. Unlike traditional web-based readers that rely on simple scrolling or basic pagination, BookForge creates a **tactile reading experience** that mimics physical books while leveraging modern web technologies.
 
-**Live Demo**: *The Chemex Guide: For People Who Actually Care About Coffee* - A complete 40+ page interactive coffee brewing manual showcasing the engine's capabilities.
+**Live Demo**: [*The Chemex Guide: For People Who Actually Care About Coffee*](https://meldfunction.github.io/chemex-guide/index.html) - A complete 40+ page interactive coffee brewing manual showcasing the engine's capabilities.
 
 ---
 
