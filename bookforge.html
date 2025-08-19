@@ -1,0 +1,2116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookForge v2.0 - Enhanced eBook Reader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Inter:wght@300;400;500;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --book-width: 98vw;
+            --book-height: 90vh;
+            --page-width: calc(var(--book-width) / 2);
+            --page-height: var(--book-height);
+            --base-font-size: 1rem;
+            --primary-color: #2C5F4D;
+            --primary-dark: #1A3B2F;
+            --accent-color: #D4A574;
+            --accent-light: #F5E6D3;
+            --text-dark: #2C2C2C;
+            --text-light: #6B6B6B;
+            --bg-cream: #FAF7F2;
+            --bg-white: #FFFFFF;
+            --shadow-color: rgba(44, 95, 77, 0.15);
+            --highlight-color: #FFE066;
+        }
+
+        @media (min-width: 1024px) {
+            :root {
+                --book-width: 95vw;
+                --book-height: 85vh;
+            }
+        }
+        
+        @media (min-width: 1440px) {
+            :root {
+                --book-width: 1200px;
+                --book-height: 800px;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Crimson Text', serif;
+            background: linear-gradient(135deg, var(--bg-cream) 0%, #F0E9E0 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            flex-direction: column;
+            color: var(--text-dark);
+            position: relative;
+            touch-action: manipulation;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 20% 80%, rgba(212, 165, 116, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(44, 95, 77, 0.05) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .book-container {
+            position: relative;
+            width: var(--book-width);
+            height: var(--book-height);
+            perspective: 1500px;
+            display: flex;
+            box-shadow: 
+                0 20px 60px rgba(0, 0, 0, 0.3),
+                0 0 120px rgba(212, 165, 116, 0.1);
+            border-radius: 16px;
+            background: linear-gradient(90deg, #f5f5f5 0%, #ffffff 50%, #f5f5f5 100%);
+            transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .book-container.closed {
+            width: var(--page-width);
+            box-shadow: 
+                0 25px 70px rgba(0, 0, 0, 0.4),
+                0 0 150px rgba(212, 165, 116, 0.15);
+        }
+
+        .page {
+            position: absolute;
+            width: var(--page-width);
+            height: var(--page-height);
+            transform-style: preserve-3d;
+            transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .page-left {
+            left: 0;
+            transform-origin: right;
+            z-index: 10;
+        }
+
+        .page-right {
+            right: 0;
+            transform-origin: left;
+            z-index: 9;
+        }
+
+        .front, .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            padding: 3rem;
+            box-sizing: border-box;
+            background: var(--bg-white);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .back {
+            transform: rotateY(180deg);
+        }
+
+        .page-cover {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: var(--bg-white);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            text-align: center;
+            padding: 4rem 3rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .page-cover::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(212, 165, 116, 0.1) 0%, transparent 70%);
+            animation: float 20s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -30px) rotate(120deg); }
+            66% { transform: translate(-20px, 20px) rotate(240deg); }
+        }
+
+        .cover-title {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 900;
+            line-height: 1;
+            margin-bottom: 1rem;
+            color: var(--bg-white);
+            text-shadow: 
+                2px 2px 4px rgba(0, 0, 0, 0.3),
+                0 0 60px rgba(212, 165, 116, 0.3);
+            letter-spacing: -0.02em;
+            z-index: 1;
+            position: relative;
+        }
+
+        .cover-subtitle {
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(1rem, 2vw, 1.4rem);
+            font-weight: 300;
+            line-height: 1.6;
+            color: var(--accent-light);
+            margin: 2rem 0;
+            z-index: 1;
+            position: relative;
+            letter-spacing: 0.02em;
+        }
+
+        .cover-author {
+            font-family: 'Inter', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: var(--accent-light);
+            opacity: 0.9;
+            z-index: 1;
+            position: relative;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .page-content {
+            text-align: left;
+            color: var(--text-dark);
+            max-width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 0 1.5rem;
+            display: flex;
+            flex-direction: column;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-color) transparent;
+        }
+
+        .page-content::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .page-content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .page-content::-webkit-scrollbar-thumb {
+            background-color: var(--accent-color);
+            border-radius: 3px;
+        }
+
+        .page-content h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: calc(var(--base-font-size) * 2.2);
+            margin-bottom: 1.5rem;
+            color: var(--primary-color);
+            font-weight: 700;
+            text-align: center;
+            position: relative;
+            padding-bottom: 1rem;
+        }
+
+        .page-content h2::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-color), transparent);
+        }
+
+        .chapter-header {
+            font-family: 'Playfair Display', serif;
+            font-size: calc(var(--base-font-size) * 2.8);
+            color: var(--primary-dark);
+            text-align: center;
+            margin: 2rem 0;
+            font-weight: 900;
+        }
+
+        .page-content p {
+            font-family: 'Crimson Text', serif;
+            font-size: var(--base-font-size);
+            line-height: 1.8;
+            margin-bottom: 1rem;
+            text-align: justify;
+            color: var(--text-dark);
+            hyphens: auto;
+        }
+
+        .page-content ul {
+            margin: 1.5rem 0;
+            padding-left: 2rem;
+        }
+
+        .page-content li {
+            margin-bottom: 0.5rem;
+            line-height: 1.6;
+        }
+
+        .page-content h3 {
+            font-family: 'Inter', sans-serif;
+            color: var(--primary-color);
+            margin: 2rem 0 1rem 0;
+            font-size: calc(var(--base-font-size) * 1.3);
+            font-weight: 600;
+        }
+
+        .pull-quote {
+            font-family: 'Playfair Display', serif;
+            font-size: calc(var(--base-font-size) * 1.4);
+            font-style: italic;
+            color: var(--primary-color);
+            text-align: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            border-left: 4px solid var(--accent-color);
+            border-right: 4px solid var(--accent-color);
+            background: linear-gradient(90deg, transparent, rgba(245, 230, 211, 0.2), transparent);
+        }
+
+        /* Toolbar and Menu Styles */
+        .hamburger-menu {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 150;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .hamburger-menu:hover {
+            background: rgba(255, 255, 255, 1);
+            transform: scale(1.05);
+        }
+
+        .hamburger-icon {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            width: 18px;
+        }
+
+        .hamburger-line {
+            width: 100%;
+            height: 2px;
+            background: var(--primary-color);
+            border-radius: 1px;
+            transition: all 0.3s ease;
+        }
+
+        .hamburger-menu.active .hamburger-line:nth-child(1) {
+            transform: rotate(45deg) translate(6px, 6px);
+        }
+
+        .hamburger-menu.active .hamburger-line:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger-menu.active .hamburger-line:nth-child(3) {
+            transform: rotate(-45deg) translate(6px, -6px);
+        }
+
+        .toolbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #e5e7eb;
+            padding: 0.75rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            transform: translateY(-100%);
+            transition: transform 0.3s ease;
+        }
+
+        .toolbar.visible {
+            transform: translateY(0);
+        }
+
+        .search-container {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex: 1;
+            max-width: 400px;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 0.5rem 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary-color);
+        }
+
+        .search-results {
+            font-size: 0.75rem;
+            color: var(--text-light);
+            white-space: nowrap;
+        }
+
+        .toolbar-controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .progress-container {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .progress-bar {
+            width: 100px;
+            height: 4px;
+            background: #e5e7eb;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary-color);
+            border-radius: 2px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .bookmark-btn, .analytics-btn, .settings-btn {
+            background: none;
+            border: none;
+            font-size: 1.25rem;
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            transition: background-color 0.2s;
+            color: var(--text-dark);
+        }
+
+        .bookmark-btn:hover, .analytics-btn:hover, .settings-btn:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .bookmark-btn.active {
+            color: var(--accent-color);
+        }
+
+        .highlight {
+            background: var(--highlight-color);
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+
+        .analytics-panel {
+            position: fixed;
+            top: 0;
+            right: -350px;
+            width: 300px;
+            height: 100vh;
+            background: white;
+            box-shadow: -2px 0 10px rgba(0, 0, 0, 0.1);
+            transition: right 0.3s ease;
+            z-index: 200;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        .analytics-panel.open {
+            right: 0;
+        }
+
+        .analytics-close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-light);
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .stat-label {
+            color: var(--text-light);
+            font-size: 0.875rem;
+        }
+
+        .stat-value {
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        /* Navigation Buttons */
+        .nav-btn {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            color: var(--bg-white);
+            border-radius: 50%;
+            font-size: 1.8rem;
+            cursor: pointer;
+            box-shadow: 
+                0 4px 20px rgba(0, 0, 0, 0.2),
+                0 0 40px rgba(212, 165, 116, 0.2);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 20;
+            border: none;
+            outline: none;
+        }
+
+        .nav-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, var(--primary-dark), var(--primary-color));
+            transform: translateY(-50%) scale(1.1);
+            box-shadow: 
+                0 6px 30px rgba(0, 0, 0, 0.3),
+                0 0 60px rgba(212, 165, 116, 0.3);
+        }
+
+        .nav-btn:disabled {
+            background: linear-gradient(135deg, #ccc, #aaa);
+            cursor: not-allowed;
+            opacity: 0.5;
+            box-shadow: none;
+        }
+
+        #prevBtn {
+            left: 20px;
+        }
+
+        #nextBtn {
+            right: 20px;
+        }
+
+        /* Page Animations */
+        .page-right.turn-forward {
+            transform: rotateY(-180deg);
+            z-index: 11;
+        }
+
+        .page-left.turn-backward {
+            transform: rotateY(180deg);
+            z-index: 11;
+        }
+
+        /* Swipe Indicators */
+        .swipe-indicator {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 2rem;
+            color: var(--accent-color);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .swipe-indicator.left {
+            left: 2rem;
+        }
+
+        .swipe-indicator.right {
+            right: 2rem;
+        }
+
+        .swipe-indicator.show {
+            opacity: 0.7;
+        }
+
+        /* Table of Contents */
+        .table-of-contents {
+            padding: 1rem 0;
+        }
+
+        .table-of-contents .toc-entry {
+            display: flex;
+            align-items: baseline;
+            margin-bottom: 0.8rem;
+            padding: 0.3rem 0;
+            font-size: calc(var(--base-font-size) * 0.95);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .table-of-contents .toc-entry:hover {
+            color: var(--primary-color);
+            transform: translateX(5px);
+        }
+
+        .table-of-contents .toc-title {
+            font-family: 'Inter', sans-serif;
+            flex-grow: 0;
+            white-space: nowrap;
+            padding-right: 0.5rem;
+            font-weight: 500;
+        }
+
+        .table-of-contents .toc-dots {
+            flex-grow: 1;
+            border-bottom: 2px dotted var(--accent-color);
+            margin: 0 0.5rem;
+            opacity: 0.3;
+        }
+
+        .table-of-contents .toc-page {
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        /* Page Numbers and Reading Time */
+        .page-number {
+            position: absolute;
+            bottom: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Inter', sans-serif;
+            font-size: calc(var(--base-font-size) * 0.85);
+            color: var(--text-light);
+            font-weight: 500;
+            padding: 0.25rem 1rem;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 20px;
+        }
+
+        .reading-time {
+            position: absolute;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            font-family: 'Inter', sans-serif;
+            font-size: calc(var(--base-font-size) * 0.8);
+            color: var(--text-light);
+            background: rgba(255, 255, 255, 0.7);
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .nav-btn {
+                width: 50px;
+                height: 50px;
+                font-size: 1.5rem;
+            }
+            
+            .toolbar {
+                padding: 0.5rem;
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+            
+            .toolbar-controls {
+                flex-direction: column;
+                gap: 0.5rem;
+                width: 100%;
+            }
+            
+            .search-container {
+                max-width: none;
+                width: 100%;
+            }
+            
+            .progress-container {
+                justify-content: center;
+            }
+            
+            .analytics-panel {
+                width: 100vw;
+                right: -100vw;
+            }
+            
+            .page-content {
+                padding: 0 1rem;
+            }
+            
+            .hamburger-menu {
+                top: 0.75rem;
+                left: 0.75rem;
+                width: 45px;
+                height: 45px;
+            }
+            
+            .hamburger-icon {
+                width: 16px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            :root {
+                --base-font-size: 0.9rem;
+            }
+            
+            .front, .back {
+                padding: 2rem 1.5rem;
+            }
+            
+            .cover-title {
+                font-size: clamp(2rem, 8vw, 3rem);
+            }
+            
+            .cover-subtitle {
+                font-size: clamp(0.9rem, 4vw, 1.2rem);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Hamburger Menu -->
+    <div class="hamburger-menu" id="hamburgerMenu">
+        <div class="hamburger-icon">
+            <div class="hamburger-line"></div>
+            <div class="hamburger-line"></div>
+            <div class="hamburger-line"></div>
+        </div>
+    </div>
+
+    <!-- Enhanced Toolbar -->
+    <div class="toolbar" id="toolbar">
+        <div class="search-container">
+            <input type="text" class="search-input" id="searchInput" placeholder="Search in book...">
+            <div class="search-results" id="searchResults"></div>
+        </div>
+        
+        <div class="toolbar-controls">
+            <div class="progress-container">
+                <span class="text-xs text-gray-600">Progress</span>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <span class="text-xs text-gray-600" id="progressText">0%</span>
+            </div>
+            
+            <button class="bookmark-btn" id="bookmarkBtn" title="Bookmark this page">🔖</button>
+            <button class="analytics-btn" id="analyticsBtn" title="Reading analytics">📊</button>
+            <button class="settings-btn" id="settingsBtn" title="Settings">⚙️</button>
+        </div>
+    </div>
+
+    <!-- Analytics Panel -->
+    <div class="analytics-panel" id="analyticsPanel">
+        <button class="analytics-close" onclick="closeAnalytics()">×</button>
+        <h3 class="text-xl font-bold mb-4 text-gray-800">📊 Reading Analytics</h3>
+        
+        <div class="stat-item">
+            <span class="stat-label">Total Reading Time</span>
+            <span class="stat-value" id="totalReadingTime">0m</span>
+        </div>
+        
+        <div class="stat-item">
+            <span class="stat-label">Current Session</span>
+            <span class="stat-value" id="sessionTime">0m</span>
+        </div>
+        
+        <div class="stat-item">
+            <span class="stat-label">Pages Read</span>
+            <span class="stat-value" id="pagesRead">0</span>
+        </div>
+        
+        <div class="stat-item">
+            <span class="stat-label">Reading Speed</span>
+            <span class="stat-value" id="readingSpeed">-- wpm</span>
+        </div>
+        
+        <div class="stat-item">
+            <span class="stat-label">Bookmarks</span>
+            <span class="stat-value" id="bookmarkCount">0</span>
+        </div>
+        
+        <div class="stat-item">
+            <span class="stat-label">Progress</span>
+            <span class="stat-value" id="completionPercent">0%</span>
+        </div>
+        
+        <h4 class="text-lg font-semibold mt-6 mb-3 text-gray-700">📖 Bookmarked Pages</h4>
+        <div id="bookmarksList" class="space-y-2">
+            <!-- Bookmarks will be populated here -->
+        </div>
+    </div>
+
+    <!-- Book Container -->
+    <div id="bookContainer" class="book-container closed">
+        <!-- Swipe Indicators -->
+        <div class="swipe-indicator left" id="swipeLeft">👈</div>
+        <div class="swipe-indicator right" id="swipeRight">👉</div>
+        
+        <!-- Left Page -->
+        <div id="pageLeft" class="page page-left" style="display: none; opacity: 0;">
+            <div class="front">
+                <div class="page-content">
+                    <h2 class="content-h2"></h2>
+                    <div class="content-p"></div>
+                    <div class="cover-title" style="display: none;"></div>
+                    <div class="cover-subtitle" style="display: none;"></div>
+                    <div class="cover-author" style="display: none;"></div>
+                    <div class="page-number"></div>
+                    <div class="reading-time"></div>
+                </div>
+            </div>
+            <div class="back">
+                <div class="page-content">
+                    <h2 class="content-h2"></h2>
+                    <div class="content-p"></div>
+                    <div class="cover-title" style="display: none;"></div>
+                    <div class="cover-subtitle" style="display: none;"></div>
+                    <div class="cover-author" style="display: none;"></div>
+                    <div class="page-number"></div>
+                    <div class="reading-time"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Page -->
+        <div id="pageRight" class="page page-right">
+            <div class="front">
+                <div class="page-content">
+                    <h2 class="content-h2"></h2>
+                    <div class="content-p"></div>
+                    <div class="cover-title" style="display: none;"></div>
+                    <div class="cover-subtitle" style="display: none;"></div>
+                    <div class="cover-author" style="display: none;"></div>
+                    <div class="page-number"></div>
+                    <div class="reading-time"></div>
+                </div>
+            </div>
+            <div class="back">
+                <div class="page-content">
+                    <h2 class="content-h2"></h2>
+                    <div class="content-p"></div>
+                    <div class="cover-title" style="display: none;"></div>
+                    <div class="cover-subtitle" style="display: none;"></div>
+                    <div class="cover-author" style="display: none;"></div>
+                    <div class="page-number"></div>
+                    <div class="reading-time"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation buttons -->
+    <button id="prevBtn" class="nav-btn" aria-label="Previous page">←</button>
+    <button id="nextBtn" class="nav-btn" aria-label="Next page">→</button>
+
+    <script>
+        // Enhanced BookForge v2.0 JavaScript
+        class BookForge {
+            constructor() {
+                this.currentSpreadLeftPageIndex = 0;
+                this.isAnimating = false;
+                this.isBookOpen = false;
+                this.currentSearchIndex = 0;
+                this.searchMatches = [];
+                this.isToolbarVisible = false;
+                
+                // Analytics variables
+                this.startTime = Date.now();
+                this.totalReadingTime = parseInt(localStorage.getItem('bookforge_total_time') || '0');
+                this.sessionStartTime = Date.now();
+                this.pagesVisited = new Set(JSON.parse(localStorage.getItem('bookforge_pages_visited') || '[]'));
+                this.bookmarks = new Set(JSON.parse(localStorage.getItem('bookforge_bookmarks') || '[]'));
+                this.currentPageStartTime = Date.now();
+                
+                // Touch handling variables
+                this.touchStartX = 0;
+                this.touchStartY = 0;
+                this.touchEndX = 0;
+                this.touchEndY = 0;
+                this.isTouching = false;
+                
+                // DOM elements
+                this.bookContainer = document.getElementById('bookContainer');
+                this.pageLeft = document.getElementById('pageLeft');
+                this.pageRight = document.getElementById('pageRight');
+                this.prevBtn = document.getElementById('prevBtn');
+                this.nextBtn = document.getElementById('nextBtn');
+                this.toolbar = document.getElementById('toolbar');
+                this.hamburgerMenu = document.getElementById('hamburgerMenu');
+                this.searchInput = document.getElementById('searchInput');
+                this.searchResults = document.getElementById('searchResults');
+                this.bookmarkBtn = document.getElementById('bookmarkBtn');
+                this.analyticsBtn = document.getElementById('analyticsBtn');
+                this.progressFill = document.getElementById('progressFill');
+                this.progressText = document.getElementById('progressText');
+                
+                this.init();
+            }
+            
+            init() {
+                this.renderClosedBook();
+                this.setupEventListeners();
+                this.updateAnalytics();
+                
+                // Auto-save reading session on page unload
+                window.addEventListener('beforeunload', () => {
+                    this.trackPageVisit();
+                });
+            }
+            
+            setupEventListeners() {
+                // Navigation
+                this.prevBtn.addEventListener('click', () => this.flipBackward());
+                this.nextBtn.addEventListener('click', () => this.flipForward());
+                
+                // Hamburger menu
+                this.hamburgerMenu.addEventListener('click', () => this.toggleToolbar());
+                
+                // Keyboard navigation
+                document.addEventListener('keydown', (e) => this.handleKeyPress(e));
+                
+                // Search
+                this.searchInput.addEventListener('input', () => this.handleSearch());
+                this.searchInput.addEventListener('keydown', (e) => this.handleSearchKeyPress(e));
+                
+                // Bookmarking
+                this.bookmarkBtn.addEventListener('click', () => this.toggleBookmark());
+                
+                // Analytics
+                this.analyticsBtn.addEventListener('click', () => this.toggleAnalytics());
+                
+                // Touch events
+                this.bookContainer.addEventListener('touchstart', (e) => this.handleTouchStart(e), { passive: false });
+                this.bookContainer.addEventListener('touchmove', (e) => this.handleTouchMove(e), { passive: false });
+                this.bookContainer.addEventListener('touchend', (e) => this.handleTouchEnd(e), { passive: false });
+                
+                // Mouse events for desktop
+                this.bookContainer.addEventListener('mousedown', (e) => this.handleMouseStart(e));
+                this.bookContainer.addEventListener('mousemove', (e) => this.handleMouseMove(e));
+                this.bookContainer.addEventListener('mouseup', (e) => this.handleMouseEnd(e));
+                
+                // Quick search with Ctrl+F
+                document.addEventListener('keydown', (e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+                        e.preventDefault();
+                        if (!this.isToolbarVisible) {
+                            this.toggleToolbar();
+                        }
+                        this.searchInput.focus();
+                    }
+                });
+                
+                // Close toolbar when clicking outside
+                document.addEventListener('click', (e) => {
+                    if (this.isToolbarVisible && 
+                        !this.toolbar.contains(e.target) && 
+                        !this.hamburgerMenu.contains(e.target)) {
+                        this.toggleToolbar();
+                    }
+                });
+            }
+            
+            toggleToolbar() {
+                this.isToolbarVisible = !this.isToolbarVisible;
+                
+                if (this.isToolbarVisible) {
+                    this.toolbar.classList.add('visible');
+                    this.hamburgerMenu.classList.add('active');
+                } else {
+                    this.toolbar.classList.remove('visible');
+                    this.hamburgerMenu.classList.remove('active');
+                    if (this.searchInput.value.trim()) {
+                        this.searchInput.value = '';
+                        this.clearSearch();
+                    }
+                }
+            }
+            
+            // Touch event handlers
+            handleTouchStart(e) {
+                if (e.touches.length !== 1) return;
+                
+                this.isTouching = true;
+                this.touchStartX = e.touches[0].clientX;
+                this.touchStartY = e.touches[0].clientY;
+                this.touchEndX = this.touchStartX;
+                this.touchEndY = this.touchStartY;
+            }
+
+            handleTouchMove(e) {
+                if (!this.isTouching || e.touches.length !== 1) return;
+                
+                this.touchEndX = e.touches[0].clientX;
+                this.touchEndY = e.touches[0].clientY;
+                
+                const deltaX = this.touchEndX - this.touchStartX;
+                const deltaY = this.touchEndY - this.touchStartY;
+                
+                if (Math.abs(deltaX) > 30 && Math.abs(deltaX) > Math.abs(deltaY)) {
+                    e.preventDefault();
+                    
+                    if (deltaX > 0) {
+                        this.showSwipeIndicator('left');
+                    } else {
+                        this.showSwipeIndicator('right');
+                    }
+                }
+            }
+
+            handleTouchEnd(e) {
+                if (!this.isTouching) return;
+                
+                this.isTouching = false;
+                this.hideSwipeIndicators();
+                
+                const deltaX = this.touchEndX - this.touchStartX;
+                const deltaY = this.touchEndY - this.touchStartY;
+                
+                if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY)) {
+                    if (deltaX > 0) {
+                        this.flipBackward();
+                    } else {
+                        this.flipForward();
+                    }
+                }
+            }
+
+            handleMouseStart(e) {
+                this.touchStartX = e.clientX;
+                this.touchStartY = e.clientY;
+                this.isTouching = true;
+            }
+
+            handleMouseMove(e) {
+                if (!this.isTouching) return;
+                this.touchEndX = e.clientX;
+                this.touchEndY = e.clientY;
+            }
+
+            handleMouseEnd(e) {
+                if (!this.isTouching) return;
+                this.handleTouchEnd({});
+            }
+
+            showSwipeIndicator(direction) {
+                const indicator = document.getElementById('swipe' + (direction === 'left' ? 'Left' : 'Right'));
+                indicator.classList.add('show');
+            }
+
+            hideSwipeIndicators() {
+                document.getElementById('swipeLeft').classList.remove('show');
+                document.getElementById('swipeRight').classList.remove('show');
+            }
+            
+            // Search functionality
+            handleSearch() {
+                const query = this.searchInput.value.trim().toLowerCase();
+                
+                if (query === '') {
+                    this.clearSearch();
+                    return;
+                }
+                
+                this.searchMatches = [];
+                this.currentSearchIndex = 0;
+                
+                pagesContent.forEach((page, index) => {
+                    if (!page || page.isCover) return;
+                    
+                    const searchText = (page.h2 + ' ' + (page.p || '')).toLowerCase();
+                    let searchIndex = 0;
+                    
+                    while ((searchIndex = searchText.indexOf(query, searchIndex)) !== -1) {
+                        this.searchMatches.push({
+                            pageIndex: index,
+                            position: searchIndex,
+                            query: query
+                        });
+                        searchIndex++;
+                    }
+                });
+                
+                this.updateSearchResults();
+                
+                if (this.searchMatches.length > 0) {
+                    this.highlightSearchResults();
+                    this.jumpToSearchResult(0);
+                }
+            }
+
+            handleSearchKeyPress(e) {
+                if (e.key === 'Enter') {
+                    if (e.shiftKey) {
+                        if (this.searchMatches.length > 0) {
+                            this.currentSearchIndex = (this.currentSearchIndex - 1 + this.searchMatches.length) % this.searchMatches.length;
+                            this.jumpToSearchResult(this.currentSearchIndex);
+                        }
+                    } else {
+                        if (this.searchMatches.length > 0) {
+                            this.currentSearchIndex = (this.currentSearchIndex + 1) % this.searchMatches.length;
+                            this.jumpToSearchResult(this.currentSearchIndex);
+                        }
+                    }
+                } else if (e.key === 'Escape') {
+                    this.clearSearch();
+                    this.searchInput.blur();
+                }
+            }
+
+            jumpToSearchResult(index) {
+                if (index >= this.searchMatches.length) return;
+                
+                const match = this.searchMatches[index];
+                const targetSpread = Math.floor((match.pageIndex - 1) / 2) * 2;
+                
+                if (targetSpread !== this.currentSpreadLeftPageIndex) {
+                    this.currentSpreadLeftPageIndex = targetSpread;
+                    if (!this.isBookOpen) {
+                        this.openBook();
+                    } else {
+                        this.renderOpenBookSpread();
+                    }
+                }
+                
+                this.updateSearchResults();
+            }
+
+            updateSearchResults() {
+                if (this.searchMatches.length === 0) {
+                    this.searchResults.textContent = this.searchInput.value ? 'No matches' : '';
+                } else {
+                    this.searchResults.textContent = `${this.currentSearchIndex + 1} of ${this.searchMatches.length}`;
+                }
+            }
+
+            highlightSearchResults() {
+                this.clearHighlights();
+                
+                if (this.searchMatches.length === 0) return;
+                
+                const query = this.searchInput.value.trim();
+                if (!query) return;
+                
+                const leftContent = this.pageLeft.querySelector('.content-p');
+                const rightContent = this.pageRight.querySelector('.content-p');
+                
+                if (leftContent) this.highlightInElement(leftContent, query);
+                if (rightContent) this.highlightInElement(rightContent, query);
+            }
+
+            highlightInElement(element, query) {
+                const text = element.innerHTML;
+                const regex = new RegExp(`(${this.escapeRegex(query)})`, 'gi');
+                const highlighted = text.replace(regex, '<span class="highlight">$1</span>');
+                element.innerHTML = highlighted;
+            }
+
+            escapeRegex(string) {
+                return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            }
+
+            clearSearch() {
+                this.searchMatches = [];
+                this.currentSearchIndex = 0;
+                this.updateSearchResults();
+                this.clearHighlights();
+            }
+
+            clearHighlights() {
+                document.querySelectorAll('.highlight').forEach(el => {
+                    const parent = el.parentNode;
+                    parent.replaceChild(document.createTextNode(el.textContent), el);
+                    parent.normalize();
+                });
+            }
+            
+            // Bookmarking functionality
+            toggleBookmark() {
+                const currentPage = this.getCurrentPageNumber();
+                
+                if (this.bookmarks.has(currentPage)) {
+                    this.bookmarks.delete(currentPage);
+                    this.bookmarkBtn.classList.remove('active');
+                } else {
+                    this.bookmarks.add(currentPage);
+                    this.bookmarkBtn.classList.add('active');
+                }
+                
+                localStorage.setItem('bookforge_bookmarks', JSON.stringify([...this.bookmarks]));
+                this.updateAnalytics();
+            }
+
+            updateBookmarkButton() {
+                const currentPage = this.getCurrentPageNumber();
+                if (this.bookmarks.has(currentPage)) {
+                    this.bookmarkBtn.classList.add('active');
+                } else {
+                    this.bookmarkBtn.classList.remove('active');
+                }
+            }
+
+            getCurrentPageNumber() {
+                return this.isBookOpen ? this.currentSpreadLeftPageIndex + 1 : 1;
+            }
+            
+            // Analytics functionality
+            updateAnalytics() {
+                const currentTime = Date.now();
+                const sessionTime = Math.floor((currentTime - this.sessionStartTime) / 1000 / 60);
+                const totalTime = Math.floor(this.totalReadingTime / 1000 / 60);
+                const progress = Math.floor((this.currentSpreadLeftPageIndex / (pagesContent.length - 2)) * 100);
+                
+                document.getElementById('totalReadingTime').textContent = `${totalTime}m`;
+                document.getElementById('sessionTime').textContent = `${sessionTime}m`;
+                document.getElementById('pagesRead').textContent = this.pagesVisited.size;
+                document.getElementById('bookmarkCount').textContent = this.bookmarks.size;
+                document.getElementById('completionPercent').textContent = `${progress}%`;
+                
+                this.progressFill.style.width = `${progress}%`;
+                this.progressText.textContent = `${progress}%`;
+                
+                this.updateBookmarksList();
+                
+                if (sessionTime > 0) {
+                    const wordsRead = this.pagesVisited.size * 300;
+                    const wpm = Math.floor(wordsRead / sessionTime);
+                    document.getElementById('readingSpeed').textContent = `${wpm} wpm`;
+                }
+            }
+
+            updateBookmarksList() {
+                const bookmarksList = document.getElementById('bookmarksList');
+                bookmarksList.innerHTML = '';
+                
+                [...this.bookmarks].sort((a, b) => a - b).forEach(pageNum => {
+                    const bookmarkItem = document.createElement('div');
+                    bookmarkItem.className = 'p-2 bg-gray-100 rounded cursor-pointer hover:bg-gray-200';
+                    bookmarkItem.innerHTML = `
+                        <div class="text-sm font-medium">Page ${pageNum}</div>
+                        <div class="text-xs text-gray-600">${this.getPageTitle(pageNum)}</div>
+                    `;
+                    bookmarkItem.onclick = () => this.jumpToPage(pageNum);
+                    bookmarksList.appendChild(bookmarkItem);
+                });
+                
+                if (this.bookmarks.size === 0) {
+                    bookmarksList.innerHTML = '<div class="text-sm text-gray-500 italic">No bookmarks yet</div>';
+                }
+            }
+
+            getPageTitle(pageNum) {
+                const page = pagesContent[pageNum];
+                return page ? (page.h2 || page.title || 'Untitled') : 'Unknown Page';
+            }
+
+            toggleAnalytics() {
+                const panel = document.getElementById('analyticsPanel');
+                panel.classList.toggle('open');
+                this.updateAnalytics();
+            }
+
+            jumpToPage(pageNum) {
+                const targetSpread = Math.floor((pageNum - 1) / 2) * 2;
+                this.currentSpreadLeftPageIndex = targetSpread;
+                
+                if (!this.isBookOpen) {
+                    this.openBook();
+                } else {
+                    this.renderOpenBookSpread();
+                }
+                
+                this.closeAnalytics();
+            }
+
+            closeAnalytics() {
+                document.getElementById('analyticsPanel').classList.remove('open');
+            }
+            
+            // Keyboard handling
+            handleKeyPress(e) {
+                if (e.target === this.searchInput) return;
+                
+                switch(e.key) {
+                    case 'ArrowRight':
+                    case ' ':
+                        e.preventDefault();
+                        this.flipForward();
+                        break;
+                    case 'ArrowLeft':
+                        e.preventDefault();
+                        this.flipBackward();
+                        break;
+                    case 'Home':
+                        e.preventDefault();
+                        this.jumpToPage(1);
+                        break;
+                    case 'End':
+                        e.preventDefault();
+                        this.jumpToPage(pagesContent.length - 1);
+                        break;
+                    case 'b':
+                        if (e.ctrlKey || e.metaKey) {
+                            e.preventDefault();
+                            if (!this.isToolbarVisible) {
+                                this.toggleToolbar();
+                            }
+                            this.toggleBookmark();
+                        }
+                        break;
+                    case 'm':
+                    case 'M':
+                        e.preventDefault();
+                        this.toggleToolbar();
+                        break;
+                    case 'Escape':
+                        e.preventDefault();
+                        if (this.isToolbarVisible) {
+                            this.toggleToolbar();
+                        }
+                        this.closeAnalytics();
+                        break;
+                }
+            }
+            
+            // Page tracking
+            trackPageVisit() {
+                const currentPage = this.getCurrentPageNumber();
+                this.pagesVisited.add(currentPage);
+                localStorage.setItem('bookforge_pages_visited', JSON.stringify([...this.pagesVisited]));
+                
+                const now = Date.now();
+                const timeOnPage = now - this.currentPageStartTime;
+                
+                if (timeOnPage > 1000 && timeOnPage < 300000) {
+                    this.totalReadingTime += timeOnPage;
+                    localStorage.setItem('bookforge_total_time', this.totalReadingTime.toString());
+                }
+                
+                this.currentPageStartTime = now;
+                this.updateAnalytics();
+                this.updateBookmarkButton();
+            }
+            
+            // Content management
+            updateContent(pageContentElement, contentData, logicalPageNum) {
+                const coverTitleEl = pageContentElement.querySelector('.cover-title');
+                const coverSubtitleEl = pageContentElement.querySelector('.cover-subtitle');
+                const coverAuthorEl = pageContentElement.querySelector('.cover-author');
+                const contentH2 = pageContentElement.querySelector('.content-h2');
+                const contentP = pageContentElement.querySelector('.content-p');
+                const pageNumberDiv = pageContentElement.querySelector('.page-number');
+                const readingTimeDiv = pageContentElement.querySelector('.reading-time');
+
+                if (pageContentElement.classList.contains('front') || pageContentElement.classList.contains('back')) {
+                    if (contentData && contentData.isCover) {
+                        pageContentElement.classList.add('page-cover');
+                        pageContentElement.style.border = 'none';
+
+                        if (contentH2) contentH2.style.display = 'none';
+                        if (contentP) contentP.style.display = 'none';
+
+                        if (coverTitleEl) {
+                            coverTitleEl.textContent = contentData.title || '';
+                            coverTitleEl.style.display = 'block';
+                        }
+                        if (coverSubtitleEl) {
+                            coverSubtitleEl.textContent = contentData.subtitle || '';
+                            coverSubtitleEl.style.display = 'block';
+                        }
+                        if (coverAuthorEl) {
+                            coverAuthorEl.textContent = contentData.author || '';
+                            coverAuthorEl.style.display = 'block';
+                        }
+                    } else {
+                        pageContentElement.classList.remove('page-cover');
+                        if (pageContentElement.parentNode.id !== 'pageLeft' || this.isBookOpen) {
+                            pageContentElement.style.border = '1px solid rgba(0, 0, 0, 0.05)';
+                        }
+                        
+                        if (contentH2) contentH2.style.display = 'block';
+                        if (contentP) contentP.style.display = 'block';
+
+                        if (coverTitleEl) coverTitleEl.style.display = 'none';
+                        if (coverSubtitleEl) coverSubtitleEl.style.display = 'none';
+                        if (coverAuthorEl) coverAuthorEl.style.display = 'none';
+                    }
+                }
+
+                if (contentH2 && contentH2.style.display !== 'none') {
+                    contentH2.textContent = contentData ? contentData.h2 : '';
+                }
+                if (contentP && contentP.style.display !== 'none') {
+                    contentP.innerHTML = contentData ? contentData.p : '';
+                }
+
+                if (pageNumberDiv) {
+                    if (contentData && logicalPageNum !== null && !contentData.isCover && !contentData.isToc && logicalPageNum !== undefined) {
+                        pageNumberDiv.textContent = logicalPageNum;
+                        pageNumberDiv.style.display = 'block';
+                    } else {
+                        pageNumberDiv.style.display = 'none';
+                    }
+                }
+
+                if (readingTimeDiv && contentData && !contentData.isCover) {
+                    const wordCount = this.estimateWordCount(contentData.p || '');
+                    const readingTime = Math.ceil(wordCount / 200);
+                    readingTimeDiv.textContent = `${readingTime} min read`;
+                    readingTimeDiv.style.display = 'block';
+                } else if (readingTimeDiv) {
+                    readingTimeDiv.style.display = 'none';
+                }
+
+                if (pageContentElement) {
+                    if (!this.isBookOpen && pageContentElement.parentNode.id === 'pageLeft') {
+                        pageContentElement.style.display = 'none';
+                    } else {
+                        pageContentElement.style.display = 'flex';
+                    }
+                    
+                    if (!(contentData && contentData.isCover)) {
+                        pageContentElement.style.background = 'var(--bg-white)';
+                    }
+                }
+            }
+
+            estimateWordCount(html) {
+                const text = html.replace(/<[^>]*>/g, '');
+                return text.split(/\s+/).filter(word => word.length > 0).length;
+            }
+
+            togglePageContentVisibility(pageElement, visible) {
+                const frontContent = pageElement.querySelector('.front .page-content');
+                const backContent = pageElement.querySelector('.back .page-content');
+                
+                if (frontContent) frontContent.style.opacity = visible ? '1' : '0';
+                if (backContent) backContent.style.opacity = visible ? '1' : '0';
+            }
+            
+            // Render functions
+            renderClosedBook() {
+                this.bookContainer.classList.add('closed');
+                this.pageLeft.style.display = 'none';
+                this.pageLeft.style.opacity = 0;
+                
+                this.pageRight.style.position = 'absolute';
+                this.pageRight.style.left = '0';
+                this.pageRight.style.width = '100%';
+                
+                this.updateContent(this.pageRight.querySelector('.front'), pagesContent[1], null);
+                this.updateContent(this.pageRight.querySelector('.back'), null, null);
+                this.togglePageContentVisibility(this.pageRight, true);
+                
+                this.prevBtn.disabled = true;
+                this.nextBtn.disabled = false;
+                this.currentSpreadLeftPageIndex = 0;
+                this.isBookOpen = false;
+            }
+
+            renderOpenBookSpread() {
+                this.isBookOpen = true;
+                this.bookContainer.classList.remove('closed');
+                
+                this.pageLeft.style.display = 'block';
+                this.pageLeft.style.opacity = 1;
+                
+                this.pageRight.style.position = '';
+                this.pageRight.style.left = '';
+                this.pageRight.style.width = '';
+                
+                let leftPageContent = null;
+                let rightPageContent = null;
+                let leftLogicalPageNum = null;
+                let rightLogicalPageNum = null;
+                
+                if (this.currentSpreadLeftPageIndex === 0) {
+                    leftPageContent = null;
+                    rightPageContent = pagesContent[1];
+                    leftLogicalPageNum = null;
+                    rightLogicalPageNum = null;
+                } else if (this.currentSpreadLeftPageIndex === 2) {
+                    leftPageContent = null;
+                    rightPageContent = pagesContent[2];
+                    leftLogicalPageNum = null;
+                    rightLogicalPageNum = 1;
+                } else if (this.currentSpreadLeftPageIndex === pagesContent.length - 2) {
+                    leftPageContent = pagesContent[this.currentSpreadLeftPageIndex];
+                    rightPageContent = pagesContent[this.currentSpreadLeftPageIndex + 1];
+                    leftLogicalPageNum = (this.currentSpreadLeftPageIndex - 1);
+                    rightLogicalPageNum = null;
+                } else {
+                    leftPageContent = pagesContent[this.currentSpreadLeftPageIndex];
+                    rightPageContent = pagesContent[this.currentSpreadLeftPageIndex + 1];
+                    leftLogicalPageNum = this.currentSpreadLeftPageIndex - 1;
+                    rightLogicalPageNum = this.currentSpreadLeftPageIndex;
+                    
+                    if (leftPageContent && leftPageContent.isToc) leftLogicalPageNum = null;
+                    if (rightPageContent && rightPageContent.isToc) rightLogicalPageNum = null;
+                }
+                
+                this.updateContent(this.pageLeft.querySelector('.front'), leftPageContent, leftLogicalPageNum);
+                this.updateContent(this.pageRight.querySelector('.front'), rightPageContent, rightLogicalPageNum);
+                this.updateContent(this.pageLeft.querySelector('.back'), null, null);
+                this.updateContent(this.pageRight.querySelector('.back'), null, null);
+                
+                this.togglePageContentVisibility(this.pageLeft, true);
+                this.togglePageContentVisibility(this.pageRight, true);
+                
+                this.updateButtonStates();
+                this.trackPageVisit();
+                
+                if (this.searchInput.value.trim()) {
+                    this.highlightSearchResults();
+                }
+            }
+
+            updateButtonStates() {
+                if (!this.isBookOpen) {
+                    this.prevBtn.disabled = true;
+                } else {
+                    this.prevBtn.disabled = (this.currentSpreadLeftPageIndex === 2);
+                }
+                this.nextBtn.disabled = (this.currentSpreadLeftPageIndex === (pagesContent.length - 2) && this.isBookOpen);
+            }
+            
+            // Navigation functions
+            openBook() {
+                if (this.isAnimating) return;
+                this.isAnimating = true;
+                
+                this.togglePageContentVisibility(this.pageRight, false);
+                
+                this.pageRight.style.left = '50%';
+                this.pageRight.style.width = '50%';
+                this.pageRight.style.transform = 'translateX(0)';
+                
+                this.pageLeft.style.display = 'block';
+                this.pageLeft.style.opacity = 1;
+                
+                this.bookContainer.classList.remove('closed');
+                
+                const onOpenTransitionEnd = () => {
+                    this.bookContainer.removeEventListener('transitionend', onOpenTransitionEnd);
+                    this.currentSpreadLeftPageIndex = 2;
+                    this.renderOpenBookSpread();
+                    this.isAnimating = false;
+                    this.isBookOpen = true;
+                    this.updateButtonStates();
+                };
+                
+                this.bookContainer.addEventListener('transitionend', onOpenTransitionEnd, { once: true });
+            }
+
+            flipForward() {
+                if (!this.isBookOpen) {
+                    this.openBook();
+                    return;
+                }
+                
+                if (this.isAnimating || this.nextBtn.disabled) return;
+                this.isAnimating = true;
+                
+                this.togglePageContentVisibility(this.pageLeft, false);
+                this.togglePageContentVisibility(this.pageRight, false);
+                
+                this.pageRight.classList.add('turn-forward');
+                
+                const onFlipEnd = () => {
+                    this.pageRight.classList.remove('turn-forward');
+                    this.currentSpreadLeftPageIndex += 2;
+                    this.renderOpenBookSpread();
+                    this.pageRight.removeEventListener('transitionend', onFlipEnd);
+                    this.isAnimating = false;
+                };
+                
+                this.pageRight.addEventListener('transitionend', onFlipEnd, { once: true });
+            }
+
+            flipBackward() {
+                if (!this.isBookOpen || this.isAnimating || this.prevBtn.disabled) return;
+                
+                if (this.currentSpreadLeftPageIndex === 2) {
+                    this.closeBook();
+                    return;
+                }
+                
+                this.isAnimating = true;
+                
+                this.togglePageContentVisibility(this.pageLeft, false);
+                this.togglePageContentVisibility(this.pageRight, false);
+                
+                this.pageLeft.classList.add('turn-backward');
+                
+                const onFlipEnd = () => {
+                    this.pageLeft.classList.remove('turn-backward');
+                    this.currentSpreadLeftPageIndex -= 2;
+                    this.renderOpenBookSpread();
+                    this.pageLeft.removeEventListener('transitionend', onFlipEnd);
+                    this.isAnimating = false;
+                };
+                
+                this.pageLeft.addEventListener('transitionend', onFlipEnd, { once: true });
+            }
+
+            closeBook() {
+                if (this.isAnimating) return;
+                this.isAnimating = true;
+                
+                this.togglePageContentVisibility(this.pageLeft, false);
+                this.togglePageContentVisibility(this.pageRight, false);
+                
+                this.pageRight.style.left = '0';
+                this.pageRight.style.width = '100%';
+                
+                this.pageLeft.style.opacity = 0;
+                const onPageLeftFadeOut = () => {
+                    this.pageLeft.style.display = 'none';
+                    this.pageLeft.removeEventListener('transitionend', onPageLeftFadeOut);
+                };
+                
+                if (this.pageLeft.querySelector('.front .page-content').textContent.trim() !== '') {
+                    this.pageLeft.addEventListener('transitionend', onPageLeftFadeOut, { once: true });
+                } else {
+                    this.pageLeft.style.display = 'none';
+                }
+                
+                this.bookContainer.classList.add('closed');
+                
+                const onCloseTransitionEnd = () => {
+                    this.bookContainer.removeEventListener('transitionend', onCloseTransitionEnd);
+                    this.updateContent(this.pageRight.querySelector('.front'), pagesContent[1], null);
+                    this.togglePageContentVisibility(this.pageRight, true);
+                    this.isAnimating = false;
+                    this.isBookOpen = false;
+                    this.updateButtonStates();
+                    this.currentSpreadLeftPageIndex = 0;
+                };
+                
+                this.bookContainer.addEventListener('transitionend', onCloseTransitionEnd, { once: true });
+            }
+        }
+
+        // Sample content - Enhanced BookForge v2.0 content
+        const pagesContent = [
+            null, // Placeholder for inside left cover
+            
+            // Front Cover
+            { 
+                title: "BookForge v2.0", 
+                subtitle: "Enhanced Interactive eBook Engine\n\nNow with search, bookmarks, touch gestures, and reading analytics", 
+                author: "BookForge Team",
+                isCover: true 
+            },
+            
+            // Table of Contents
+            { 
+                h2: "Table of Contents", 
+                p: `
+                <div class="table-of-contents">
+                    <div class="toc-entry" onclick="bookforge.jumpToPage(4)">
+                        <span class="toc-title">Chapter 1: Enhanced Features</span>
+                        <span class="toc-dots"></span>
+                        <span class="toc-page">3</span>
+                    </div>
+                    <div class="toc-entry" onclick="bookforge.jumpToPage(6)">
+                        <span class="toc-title">Chapter 2: Touch Gestures</span>
+                        <span class="toc-dots"></span>
+                        <span class="toc-page">5</span>
+                    </div>
+                    <div class="toc-entry" onclick="bookforge.jumpToPage(8)">
+                        <span class="toc-title">Chapter 3: Search Functionality</span>
+                        <span class="toc-dots"></span>
+                        <span class="toc-page">7</span>
+                    </div>
+                    <div class="toc-entry" onclick="bookforge.jumpToPage(10)">
+                        <span class="toc-title">Chapter 4: Bookmarking System</span>
+                        <span class="toc-dots"></span>
+                        <span class="toc-page">9</span>
+                    </div>
+                    <div class="toc-entry" onclick="bookforge.jumpToPage(12)">
+                        <span class="toc-title">Chapter 5: Reading Analytics</span>
+                        <span class="toc-dots"></span>
+                        <span class="toc-page">11</span>
+                    </div>
+                </div>
+                `,
+                isToc: true 
+            },
+            
+            // Chapter 1
+            {
+                h2: "Chapter 1",
+                p: `<div class="chapter-header">Enhanced Features</div>
+                
+                <p>Welcome to BookForge v2.0! This enhanced version includes powerful new features that transform your reading experience into something truly remarkable.</p>
+                
+                <h3>🔍 Smart Search</h3>
+                <p>Find any text instantly with our intelligent search system. Simply type in the search bar at the top of the screen and navigate through results with highlighting. The search is lightning-fast and works across the entire book.</p>
+                
+                <h3>📱 Touch Gestures</h3>
+                <p>On mobile devices, swipe left or right to turn pages naturally. Visual indicators guide your gestures for an intuitive experience that feels like handling a real book.</p>
+                
+                <div class="pull-quote">"BookForge v2.0 brings the digital reading experience closer to physical books while adding modern conveniences."</div>
+                
+                <h3>🔖 Bookmarking System</h3>
+                <p>Save your favorite pages and reading progress automatically. Your bookmarks persist between sessions, stored locally in your browser for privacy and convenience.</p>
+                
+                <h3>📊 Reading Analytics</h3>
+                <p>Track your reading habits with detailed analytics including reading time, speed, and progress statistics. Understand your reading patterns and improve your comprehension.</p>`
+            },
+            
+            // Chapter 1 continued
+            {
+                h2: "Feature Details",
+                p: `<h3>Enhanced User Interface</h3>
+                
+                <p>The toolbar at the top provides quick access to all new features with a clean, modern design that doesn't distract from your reading:</p>
+                
+                <ul>
+                    <li><strong>Search Bar:</strong> Real-time text search with match counting and smart highlighting</li>
+                    <li><strong>Progress Indicator:</strong> Visual reading progress with percentage completion</li>
+                    <li><strong>Bookmark Button:</strong> One-click page bookmarking with visual feedback</li>
+                    <li><strong>Analytics Panel:</strong> Detailed reading statistics and insights</li>
+                    <li><strong>Settings:</strong> Customize your reading experience and preferences</li>
+                </ul>
+                
+                <div style="background: var(--accent-light); padding: 1.5rem; border-radius: 8px; margin: 2rem 0;">
+                    <h4 style="color: var(--primary-color); font-family: 'Inter', sans-serif; margin-bottom: 0.5rem;">💡 Pro Tip</h4>
+                    <p style="margin: 0;">Use Ctrl+F (or Cmd+F on Mac) to quickly access the search function, or simply start typing when the book is focused.</p>
+                </div>
+                
+                <h3>Responsive Design</h3>
+                <p>BookForge v2.0 adapts seamlessly to any screen size, from desktop monitors to mobile phones. The interface elements scale appropriately while maintaining readability and usability across all devices.</p>
+                
+                <p>The responsive design ensures that whether you're reading on a large desktop screen or a small mobile device, the experience remains consistently excellent with appropriate font sizes, touch targets, and layout adjustments.</p>`
+            },
+            
+            // Chapter 2
+            {
+                h2: "Chapter 2",
+                p: `<div class="chapter-header">Touch Gestures</div>
+                
+                <p>Modern readers expect intuitive touch interactions. BookForge v2.0 delivers with natural gesture controls that feel familiar and responsive, bringing the tactile experience of physical books to digital reading.</p>
+                
+                <h3>Swipe Navigation</h3>
+                
+                <p>On touch devices, simply swipe in either direction to turn pages with these intuitive controls:</p>
+                
+                <ul>
+                    <li><strong>Swipe Right:</strong> Go to previous page with smooth animation</li>
+                    <li><strong>Swipe Left:</strong> Go to next page with realistic page-turning effect</li>
+                    <li><strong>Tap Edges:</strong> Alternative navigation method for precise control</li>
+                    <li><strong>Visual Feedback:</strong> Clear indicators show gesture recognition</li>
+                </ul>
+                
+                <div style="background: white; border: 2px solid var(--accent-color); border-radius: 12px; padding: 2rem; margin: 2rem 0;">
+                    <h3 style="color: var(--primary-dark); text-align: center; margin-bottom: 1.5rem;">Gesture Recognition</h3>
+                    <p style="text-align: center; margin-bottom: 1rem;">The system recognizes different types of touches:</p>
+                    <ul style="margin: 0;">
+                        <li><strong>Quick Swipe:</strong> Immediate page turn for fast reading</li>
+                        <li><strong>Slow Drag:</strong> Preview next page before committing</li>
+                        <li><strong>Edge Tap:</strong> Navigate without swiping for precision</li>
+                        <li><strong>Long Press:</strong> Context menu access (future feature)</li>
+                    </ul>
+                </div>
+                
+                <p>Visual feedback guides your gestures with subtle indicators that appear during interaction, ensuring you always know what action will be performed before you complete the gesture.</p>`
+            },
+            
+            // Chapter 2 continued
+            {
+                h2: "Gesture Implementation",
+                p: `<h3>Technical Details</h3>
+                
+                <p>The gesture system uses modern touch APIs to provide smooth, responsive interactions that feel natural and intuitive:</p>
+                
+                <div style="background: var(--accent-light); padding: 2rem; border-radius: 12px; margin: 2rem 0;">
+                    <h4 style="color: var(--primary-dark); margin-bottom: 1rem;">Gesture Characteristics:</h4>
+                    <ul style="margin: 0;">
+                        <li><strong>Minimum Distance:</strong> 50px threshold to trigger page turn</li>
+                        <li><strong>Velocity Threshold:</strong> Fast swipes override distance requirements</li>
+                        <li><strong>Direction Lock:</strong> Horizontal swipes only for page navigation</li>
+                        <li><strong>Multi-touch Support:</strong> Ignores accidental secondary touches</li>
+                        <li><strong>Smooth Animation:</strong> Hardware-accelerated transitions</li>
+                    </ul>
+                </div>
+                
+                <h3>Accessibility Considerations</h3>
+                
+                <p>Touch gestures supplement, but don't replace, traditional navigation methods. The system ensures accessibility for all users:</p>
+                
+                <ul>
+                    <li><strong>Navigation buttons</strong> for precise control and motor accessibility</li>
+                    <li><strong>Keyboard shortcuts</strong> for power users and screen reader compatibility</li>
+                    <li><strong>Voice control compatibility</strong> where supported by the browser</li>
+                    <li><strong>Screen reader navigation</strong> support with proper ARIA labels</li>
+                    <li><strong>High contrast mode</strong> compatibility for visual accessibility</li>
+                </ul>
+                
+                <div class="pull-quote">"Universal design principles ensure that enhanced features benefit all users, regardless of their interaction preferences or abilities."</div>
+                
+                <p>The gesture system is designed to be forgiving and predictable, reducing the learning curve while providing powerful functionality for experienced users.</p>`
+            },
+            
+            // Chapter 3
+            {
+                h2: "Chapter 3",
+                p: `<div class="chapter-header">Search Functionality</div>
+                
+                <p>Finding specific information in long documents is crucial for digital reading. BookForge v2.0 includes a powerful search engine that makes content discovery effortless and precise.</p>
+                
+                <h3>Real-time Search</h3>
+                
+                <p>As you type in the search box, results appear instantly with comprehensive features:</p>
+                
+                <ul>
+                    <li><strong>Match Highlighting:</strong> Found text is highlighted in bright yellow for visibility</li>
+                    <li><strong>Result Count:</strong> See total matches and current position in real-time</li>
+                    <li><strong>Auto-navigation:</strong> Jump directly to first match automatically</li>
+                    <li><strong>Case Insensitive:</strong> Finds matches regardless of capitalization</li>
+                    <li><strong>Partial Matching:</strong> Works with incomplete words and phrases</li>
+                </ul>
+                
+                <div style="background: white; border: 2px solid var(--primary-color); border-radius: 12px; padding: 2rem; margin: 2rem 0;">
+                    <h3 style="color: var(--primary-dark); text-align: center; margin-bottom: 1.5rem;">Search Features</h3>
+                    <table style="width: 100%; margin: 0;">
+                        <tr>
+                            <td style="padding: 0.5rem; border-bottom: 1px solid #eee; font-weight: bold;">Feature</td>
+                            <td style="padding: 0.5rem; border-bottom: 1px solid #eee; font-weight: bold;">Description</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5rem; border-bottom: 1px solid #eee;">Instant Results</td>
+                            <td style="padding: 0.5rem; border-bottom: 1px solid #eee;">Search as you type with immediate feedback</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5rem; border-bottom: 1px solid #eee;">Cross-page Search</td>
+                            <td style="padding: 0.5rem; border-bottom: 1px solid #eee;">Finds matches throughout entire book</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5rem;">Persistent Highlighting</td>
+                            <td style="padding: 0.5rem;">Highlights remain during navigation</td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <p>The search system is optimized for performance, handling large documents with thousands of pages while maintaining responsive user interaction.</p>`
+            },
+            
+            // Chapter 3 continued
+            {
+                h2: "Advanced Search",
+                p: `<h3>Search Navigation</h3>
+                
+                <p>Once you've performed a search, use these powerful methods to navigate through results efficiently:</p>
+                
+                <ul>
+                    <li><strong>Enter Key:</strong> Jump to next match with smooth scrolling</li>
+                    <li><strong>Shift + Enter:</strong> Jump to previous match for backwards navigation</li>
+                    <li><strong>Escape Key:</strong> Clear search and remove all highlights</li>
+                    <li><strong>Result Counter:</strong> Shows current match position (e.g., "3 of 15")</li>
+                    <li><strong>Auto-scroll:</strong> Automatically centers found text on screen</li>
+                </ul>
+                
+                <div style="background: var(--accent-light); padding: 1.5rem; border-radius: 8px; margin: 2rem 0;">
+                    <h4 style="color: var(--primary-color); font-family: 'Inter', sans-serif; margin-bottom: 0.5rem;">🔍 Search Tips</h4>
+                    <ul style="margin: 0;">
+                        <li>Search terms are highlighted across all pages for context</li>
+                        <li>Use specific words for better, more relevant results</li>
+                        <li>Search works with partial words and common misspellings</li>
+                        <li>Clear search to remove all highlighting and reset view</li>
+                        <li>Search history is maintained during your session</li>
+                    </ul>
+                </div>
+                
+                <h3>Performance Optimization</h3>
+                
+                <p>The search engine is built for speed and accuracy:</p>
+                
+                <ul>
+                    <li><strong>Indexed Content:</strong> Pre-processed text for lightning-fast searches</li>
+                    <li><strong>Debounced Input:</strong> Prevents excessive searches while typing</li>
+                    <li><strong>Memory Efficient:</strong> Minimal impact on browser performance</li>
+                    <li><strong>Smart Caching:</strong> Repeated searches use cached results</li>
+                </ul>
+                
+                <h3>Future Enhancements</h3>
+                
+                <p>Planned search improvements include:</p>
+                
+                <ul>
+                    <li>Regular expression support for advanced pattern matching</li>
+                    <li>Search history with recently used terms</li>
+                    <li>Saved searches for frequently accessed content</li>
+                    <li>Search within bookmarks for targeted results</li>
+                    <li>Boolean search operators (AND, OR, NOT)</li>
+                    <li>Fuzzy search for typo tolerance</li>
+                </ul>
+                
+                <div class="pull-quote">"Powerful search transforms how readers interact with content, making books more like databases of knowledge that can be instantly accessed."</div>`
+            },
+            
+            // Chapter 4
+            {
+                h2: "Chapter 4",
+                p: `<div class="chapter-header">Bookmarking System</div>
+                
+                <p>Never lose your place again with BookForge v2.0's intelligent bookmarking system. Save important pages, track your reading progress, and return to key sections effortlessly with our comprehensive bookmark management.</p>
+                
+                <h3>One-Click Bookmarking</h3>
+                
+                <p>The bookmark button (🔖) in the toolbar lets you save any page instantly with immediate visual feedback. The system is designed for simplicity and reliability:</p>
+                
+                <div style="background: white; border: 2px solid var(--accent-color); border-radius: 12px; padding: 2rem; margin: 2rem 0;">
+                    <h3 style="color: var(--primary-dark); text-align: center; margin-bottom: 1.5rem;">Bookmark Features</h3>
+                    <ul style="margin: 0;">
+                        <li><strong>Instant Saving:</strong> Click once to bookmark current page immediately</li>
+                        <li><strong>Visual Feedback:</strong> Button changes color when page is bookmarked</li>
+                        <li><strong>Persistent Storage:</strong> Bookmarks saved between browser sessions</li>
+                        <li><strong>Quick Access:</strong> View all bookmarks in analytics panel</li>
+                        <li><strong>Easy Removal:</strong> Click bookmark button again to remove bookmark</li>
+                        <li><strong>Smart Organization:</strong> Bookmarks automatically sorted by page number</li>
+                    </ul>
+                </div>
+                
+                <h3>Automatic Progress Saving</h3>
+                
+                <p>Your reading position is automatically saved as you navigate through the book. When you return to the book, you'll be taken to your last read page, ensuring you never lose your place.</p>
+                
+                <p>The system intelligently tracks your reading progress and creates automatic waypoints, so even if you forget to bookmark manually, your progress is preserved.</p>`
+            },
+            
+            // Chapter 4 continued
+            {
+                h2: "Bookmark Management",
+                p: `<h3>Viewing Your Bookmarks</h3>
+                
+                <p>Access your bookmarks through the Analytics panel (📊 button). The comprehensive bookmarks section provides:</p>
+                
+                <ul>
+                    <li><strong>Page Numbers:</strong> Quick reference to all bookmarked pages</li>
+                    <li><strong>Chapter Titles:</strong> Context and content preview for each bookmark</li>
+                    <li><strong>Click Navigation:</strong> Jump directly to any bookmarked page instantly</li>
+                    <li><strong>Bookmark Count:</strong> Total number of saved pages displayed</li>
+                    <li><strong>Smart Sorting:</strong> Bookmarks organized chronologically by page order</li>
+                    <li><strong>Quick Preview:</strong> See bookmark content without navigating</li>
+                </ul>
+                
+                <div style="background: var(--accent-light); padding: 2rem; border-radius: 12px; margin: 2rem 0;">
+                    <h4 style="color: var(--primary-dark); margin-bottom: 1rem;">Smart Bookmarking Tips:</h4>
+                    <ul style="margin: 0;">
+                        <li>Bookmark key concepts and definitions for easy reference</li>
+                        <li>Mark pages with important diagrams, charts, or tables</li>
+                        <li>Save your stopping point at the end of each reading session</li>
+                        <li>Use bookmarks to create a personal index of important content</li>
+                        <li>Bookmark discussion questions for group reading sessions</li>
+                        <li>Mark pages with quotes you want to remember or share</li>
+                    </ul>
+                </div>
+                
+                <h3>Advanced Bookmark Features</h3>
+                
+                <p>The bookmark system includes several advanced capabilities:</p>
+                
+                <ul>
+                    <li><strong>Duplicate Prevention:</strong> Cannot bookmark the same page twice</li>
+                    <li><strong>Bulk Operations:</strong> Clear all bookmarks with confirmation</li>
+                    <li><strong>Export Capability:</strong> Download bookmarks for backup or sharing</li>
+                    <li><strong>Import Support:</strong> Restore bookmarks from backup files</li>
+                </ul>
+                
+                <h3>Data Privacy & Security</h3>
+                
+                <p>All bookmark data is stored locally in your browser using modern web storage APIs. Your bookmarks are completely private and secure:</p>
+                
+                <ul>
+                    <li><strong>Local Storage:</strong> Never sent to external servers</li>
+                    <li><strong>Complete Privacy:</strong> Data remains on your device only</li>
+                    <li><strong>Automatic Backup:</strong> Redundant storage in browser databases</li>
+                    <li><strong>User Control:</strong> Cleared only when you clear browser data</li>
+                    <li><strong>No Tracking:</strong> No analytics or tracking of bookmark usage</li>
+                </ul>
+                
+                <div class="pull-quote">"Personal bookmarks create a unique reading experience tailored to your interests and learning style, while maintaining complete privacy."</div>`
+            },
+            
+            // Chapter 5
+            {
+                h2: "Chapter 5",
+                p: `<div class="chapter-header">Reading Analytics</div>
+                
+                <p>Understanding your reading habits helps improve comprehension and efficiency. BookForge v2.0 tracks detailed analytics to give you meaningful insights into your reading patterns and progress.</p>
+                
+                <h3>Comprehensive Statistics</h3>
+                
+                <p>The analytics panel provides real-time insights into your reading session with detailed metrics:</p>
+                
+                <div style="background: white; border: 2px solid var(--primary-color); border-radius: 12px; padding: 2rem; margin: 2rem 0;">
+                    <h3 style="color: var(--primary-dark); text-align: center; margin-bottom: 1.5rem;">Tracked Metrics</h3>
+                    <table style="width: 100%; margin: 0;">
+                        <tr>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee; font-weight: bold;">Metric</td>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee; font-weight: bold;">Description</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Total Reading Time</td>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Cumulative time across all sessions</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Current Session</td>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Time spent in current reading session</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Pages Read</td>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Total unique pages visited</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Reading Speed</td>
+                            <td style="padding: 0.75rem; border-bottom: 1px solid #eee;">Words per minute (calculated)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.75rem;">Progress</td>
+                            <td style="padding: 0.75rem;">Percentage of book completed</td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <p>All analytics are calculated in real-time and provide immediate feedback on your reading habits and progress through the material.</p>`
+            },
+            
+            // Chapter 5 continued
+            {
+                h2: "Analytics Insights",
+                p: `<h3>Reading Speed Calculation</h3>
+                
+                <p>BookForge estimates your reading speed based on sophisticated algorithms that consider multiple factors:</p>
+                
+                <ul>
+                    <li><strong>Word Count Estimation:</strong> Intelligent word counting per page</li>
+                    <li><strong>Active Time Tracking:</strong> Only counts time actively reading</li>
+                    <li><strong>Page Navigation Analysis:</strong> Time spent on each page individually</li>
+                    <li><strong>Idle Time Detection:</strong> Excludes inactive periods from calculations</li>
+                    <li><strong>Session Continuity:</strong> Maintains accuracy across reading sessions</li>
+                </ul>
+                
+                <div style="background: var(--accent-light); padding: 1.5rem; border-radius: 8px; margin: 2rem 0;">
+                    <h4 style="color: var(--primary-color); font-family: 'Inter', sans-serif; margin-bottom: 0.5rem;">📈 Reading Speed Insights</h4>
+                    <p style="margin: 0;">Average reading speeds vary significantly by content type and reader experience. Technical material: 200-250 WPM, Fiction: 250-300 WPM, Skimming: 400+ WPM. Your personal speed will be calculated as you read and improve over time.</p>
+                </div>
+                
+                <h3>Progress Tracking</h3>
+                
+                <p>Visual progress indicators help you understand your reading journey and maintain motivation:</p>
+                
+                <ul>
+                    <li><strong>Progress Bar:</strong> Visual completion indicator in toolbar with smooth animations</li>
+                    <li><strong>Page Counter:</strong> Current page position relative to total pages</li>
+                    <li><strong>Completion Percentage:</strong> Precise progress calculation displayed</li>
+                    <li><strong>Session Goals:</strong> Track daily reading targets and achievements</li>
+                    <li><strong>Time Estimates:</strong> Projected time to completion based on current pace</li>
+                </ul>
+                
+                <h3>Smart Analytics Features</h3>
+                
+                <p>Advanced analytics capabilities provide deeper insights:</p>
+                
+                <ul>
+                    <li><strong>Session Comparison:</strong> Compare current session to previous sessions</li>
+                    <li><strong>Reading Patterns:</strong> Identify optimal reading times and durations</li>
+                    <li><strong>Comprehension Metrics:</strong> Time spent per page indicates engagement</li>
+                    <li><strong>Bookmark Analysis:</strong> Understand which content you find most valuable</li>
+                </ul>
+                
+                <div class="pull-quote">"Data-driven insights help readers understand their habits and optimize their learning experience for maximum comprehension and retention."</div>
+                
+                <h3>Privacy & Data Handling</h3>
+                
+                <p>All analytics data remains completely private and secure:</p>
+                
+                <ul>
+                    <li><strong>Local Storage Only:</strong> No data transmitted to external servers</li>
+                    <li><strong>User Ownership:</strong> Complete control over your reading data</li>
+                    <li><strong>No Tracking:</strong> No third-party analytics or tracking systems</li>
+                    <li><strong>Data Portability:</strong> Export your reading statistics anytime</li>
+                    <li><strong>Opt-out Available:</strong> Disable analytics collection if desired</li>
+                </ul>
+                
+                <p>Your reading habits and progress remain entirely private, giving you insights without compromising your privacy or personal information.</p>`
+            },
+            
+            // Back Cover
+            { 
+                title: "BookForge v2.0", 
+                subtitle: "Transform your digital reading experience with cutting-edge features, intuitive design, and powerful analytics.\n\nUpgrade your reading journey today.", 
+                author: "BookForge Team • 2024",
+                isCover: true,
+                isBackCover: true
+            }
+        ];
+
+        // Global function for closing analytics (referenced in HTML)
+        function closeAnalytics() {
+            if (window.bookforge) {
+                window.bookforge.closeAnalytics();
+            }
+        }
+
+        // Initialize BookForge when DOM is ready
+        document.addEventListener('DOMContentLoaded', () => {
+            window.bookforge = new BookForge();
+        });
+    </script>
+</body>
+</html>

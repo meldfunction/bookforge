@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookForge Content Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .code-output {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-900 mb-2">📚 BookForge Content Converter</h1>
+            <p class="text-lg text-gray-600">Transform your notes, markdown, or plain text into BookForge format</p>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-8">
+            <!-- Input Section -->
+            <div class="bg-white rounded-lg shadow-lg p-6">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-800">📝 Input Your Content</h2>
+                
+                <!-- Format Selection -->
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Input Format:</label>
+                    <select id="inputFormat" class="w-full p-2 border border-gray-300 rounded-md">
+                        <option value="markdown">Markdown</option>
+                        <option value="plaintext">Plain Text (Auto-detect chapters)</option>
+                        <option value="structured">Structured Text (## for chapters)</option>
+                    </select>
+                </div>
+
+                <!-- Book Metadata -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Book Title:</label>
+                        <input type="text" id="bookTitle" placeholder="Your Book Title" 
+                               class="w-full p-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Subtitle:</label>
+                        <input type="text" id="bookSubtitle" placeholder="Subtitle (optional)" 
+                               class="w-full p-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Author:</label>
+                        <input type="text" id="bookAuthor" placeholder="Author Name" 
+                               class="w-full p-2 border border-gray-300 rounded-md">
+                    </div>
+                </div>
+
+                <!-- Content Input -->
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Your Content:</label>
+                    <textarea id="contentInput" rows="20" placeholder="Paste your content here..." 
+                              class="w-full p-3 border border-gray-300 rounded-md font-mono text-sm"></textarea>
+                </div>
+
+                <!-- Options -->
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="flex items-center">
+                            <input type="checkbox" id="autoTOC" checked class="mr-2">
+                            <span class="text-sm">Auto-generate Table of Contents</span>
+                        </label>
+                    </div>
+                    <div>
+                        <label class="flex items-center">
+                            <input type="checkbox" id="splitLongChapters" checked class="mr-2">
+                            <span class="text-sm">Split long chapters into pages</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Convert Button -->
+                <button onclick="convertContent()" 
+                        class="w-full bg-blue-600 text-white py-3 px-6 rounded-md hover:bg-blue-700 transition-colors font-semibold">
+                    🔄 Convert to BookForge Format
+                </button>
+            </div>
+
+            <!-- Output Section -->
+            <div class="bg-white rounded-lg shadow-lg p-6">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-800">⚡ BookForge Output</h2>
+                
+                <!-- Output Stats -->
+                <div id="outputStats" class="bg-gray-100 p-3 rounded-md mb-4 text-sm" style="display: none;">
+                    <div class="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                            <span class="font-semibold" id="pageCount">0</span>
+                            <div class="text-gray-600">Pages</div>
+                        </div>
+                        <div>
+                            <span class="font-semibold" id="chapterCount">0</span>
+                            <div class="text-gray-600">Chapters</div>
+                        </div>
+                        <div>
+                            <span class="font-semibold" id="wordCount">0</span>
+                            <div class="text-gray-600">Words</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Copy Instructions -->
+                <div class="bg-blue-50 border border-blue-200 p-3 rounded-md mb-4" style="display: none;" id="copyInstructions">
+                    <p class="text-sm text-blue-800">
+                        <strong>📋 Instructions:</strong> Copy the code below and paste it into your BookForge template, 
+                        replacing the existing <code>pagesContent</code> array.
+                    </p>
+                </div>
+
+                <!-- Code Output -->
+                <div class="relative">
+                    <button onclick="copyToClipboard()" 
+                            class="absolute top-2 right-2 bg-gray-600 text-white px-3 py-1 rounded text-xs hover:bg-gray-700 transition-colors z-10">
+                        📋 Copy
+                    </button>
+                    <pre id="codeOutput" class="code-output bg-gray-900 text-green-400 p-4 rounded-md overflow-auto max-h-96 text-xs">
+// Your converted BookForge content will appear here...
+                    </pre>
+                </div>
+
+                <!-- Download Button -->
+                <button onclick="downloadCode()" 
+                        class="w-full mt-4 bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition-colors"
+                        id="downloadBtn" style="display: none;">
+                    💾 Download as .js file
+                </button>
+            </div>
+        </div>
+
+        <!-- Example Content -->
+        <div class="mt-12 bg-white rounded-lg shadow-lg p-6">
+            <h3 class="text-xl font-semibold mb-4">📖 Example Input Formats</h3>
+            
+            <div class="grid md:grid-cols-3 gap-6">
+                <div>
+                    <h4 class="font-semibold text-gray-800 mb-2">Markdown Format:</h4>
+                    <pre class="bg-gray-100 p-3 rounded text-xs overflow-auto">
+# Chapter 1: Introduction
+
+This is the first chapter content.
+
+## Key Points
+
+- Point one
+- Point two
+
+# Chapter 2: Main Content
+
+More content here...
+                    </pre>
+                </div>
+                
+                <div>
+                    <h4 class="font-semibold text-gray-800 mb-2">Plain Text Format:</h4>
+                    <pre class="bg-gray-100 p-3 rounded text-xs overflow-auto">
+Chapter 1: Introduction
+
+This is the first chapter content.
+
+Key points to remember:
+- Point one  
+- Point two
+
+Chapter 2: Main Content
+
+More content here...
+                    </pre>
+                </div>
+                
+                <div>
+                    <h4 class="font-semibold text-gray-800 mb-2">Structured Format:</h4>
+                    <pre class="bg-gray-100 p-3 rounded text-xs overflow-auto">
+## Introduction
+
+This is the first chapter content.
+
+**Key Points:**
+- Point one
+- Point two
+
+## Main Content  
+
+More content here...
+                    </pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function convertContent() {
+            const format = document.getElementById('inputFormat').value;
+            const title = document.getElementById('bookTitle').value || 'Untitled Book';
+            const subtitle = document.getElementById('bookSubtitle').value || '';
+            const author = document.getElementById('bookAuthor').value || 'Unknown Author';
+            const content = document.getElementById('contentInput').value;
+            const autoTOC = document.getElementById('autoTOC').checked;
+            const splitLongChapters = document.getElementById('splitLongChapters').checked;
+
+            if (!content.trim()) {
+                alert('Please enter some content to convert!');
+                return;
+            }
+
+            const pages = parseContent(content, format, splitLongChapters);
+            const bookData = generateBookData(title, subtitle, author, pages, autoTOC);
+            
+            displayOutput(bookData, pages);
+        }
+
+        function parseContent(content, format, splitLongChapters) {
+            let pages = [];
+            
+            if (format === 'markdown') {
+                pages = parseMarkdown(content, splitLongChapters);
+            } else if (format === 'plaintext') {
+                pages = parsePlainText(content, splitLongChapters);
+            } else if (format === 'structured') {
+                pages = parseStructured(content, splitLongChapters);
+            }
+            
+            return pages;
+        }
+
+        function parseMarkdown(content, splitLongChapters) {
+            const pages = [];
+            const lines = content.split('\n');
+            let currentPage = null;
+            let currentContent = [];
+
+            for (let line of lines) {
+                if (line.startsWith('# ')) {
+                    // New chapter
+                    if (currentPage) {
+                        currentPage.p = formatContent(currentContent.join('\n'));
+                        if (splitLongChapters && currentPage.p.length > 2000) {
+                            pages.push(...splitPage(currentPage));
+                        } else {
+                            pages.push(currentPage);
+                        }
+                    }
+                    
+                    currentPage = {
+                        h2: line.substring(2).trim(),
+                        p: ''
+                    };
+                    currentContent = [];
+                } else {
+                    currentContent.push(line);
+                }
+            }
+
+            // Add final page
+            if (currentPage) {
+                currentPage.p = formatContent(currentContent.join('\n'));
+                if (splitLongChapters && currentPage.p.length > 2000) {
+                    pages.push(...splitPage(currentPage));
+                } else {
+                    pages.push(currentPage);
+                }
+            }
+
+            return pages;
+        }
+
+        function parsePlainText(content, splitLongChapters) {
+            const pages = [];
+            const paragraphs = content.split('\n\n');
+            let currentPage = null;
+            let currentContent = [];
+
+            for (let para of paragraphs) {
+                if (para.toLowerCase().includes('chapter ') || para.match(/^\d+\./)) {
+                    // Detected chapter start
+                    if (currentPage) {
+                        currentPage.p = formatContent(currentContent.join('\n\n'));
+                        if (splitLongChapters && currentPage.p.length > 2000) {
+                            pages.push(...splitPage(currentPage));
+                        } else {
+                            pages.push(currentPage);
+                        }
+                    }
+                    
+                    currentPage = {
+                        h2: para.trim(),
+                        p: ''
+                    };
+                    currentContent = [];
+                } else {
+                    currentContent.push(para);
+                }
+            }
+
+            // Add final page
+            if (currentPage) {
+                currentPage.p = formatContent(currentContent.join('\n\n'));
+                if (splitLongChapters && currentPage.p.length > 2000) {
+                    pages.push(...splitPage(currentPage));
+                } else {
+                    pages.push(currentPage);
+                }
+            }
+
+            return pages;
+        }
+
+        function parseStructured(content, splitLongChapters) {
+            const pages = [];
+            const sections = content.split(/^## /m);
+            
+            for (let i = 1; i < sections.length; i++) {
+                const section = sections[i];
+                const lines = section.split('\n');
+                const title = lines[0].trim();
+                const bodyContent = lines.slice(1).join('\n').trim();
+                
+                const page = {
+                    h2: title,
+                    p: formatContent(bodyContent)
+                };
+                
+                if (splitLongChapters && page.p.length > 2000) {
+                    pages.push(...splitPage(page));
+                } else {
+                    pages.push(page);
+                }
+            }
+            
+            return pages;
+        }
+
+        function formatContent(content) {
+            // Basic markdown-to-HTML conversion
+            return content
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/^- (.+)$/gm, '<li>$1</li>')
+                .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/^(.+)$/, '<p>$1</p>')
+                .replace(/<p><\/p>/g, '');
+        }
+
+        function splitPage(page) {
+            const words = page.p.split(' ');
+            const maxWordsPerPage = 300;
+            const pages = [];
+            
+            for (let i = 0; i < words.length; i += maxWordsPerPage) {
+                const pageWords = words.slice(i, i + maxWordsPerPage);
+                const pageNum = Math.floor(i / maxWordsPerPage) + 1;
+                
+                pages.push({
+                    h2: pageNum === 1 ? page.h2 : `${page.h2} (continued)`,
+                    p: '<p>' + pageWords.join(' ') + '</p>'
+                });
+            }
+            
+            return pages;
+        }
+
+        function generateBookData(title, subtitle, author, pages, autoTOC) {
+            const bookData = [
+                'null, // Placeholder for inside left cover',
+                '',
+                '// Front Cover',
+                '{ ',
+                `    title: "${title}", `,
+                `    subtitle: "${subtitle}", `,
+                `    author: "${author}",`,
+                '    isCover: true ',
+                '},'
+            ];
+
+            if (autoTOC && pages.length > 0) {
+                bookData.push('', '// Table of Contents', '{ ', '    h2: "Table of Contents", ');
+                
+                let tocContent = `    p: \`<div class="table-of-contents">`;
+                pages.forEach((page, index) => {
+                    const pageNum = index + 3; // Account for cover and TOC
+                    tocContent += `
+                        <div class="toc-entry">
+                            <span class="toc-title">${page.h2}</span>
+                            <span class="toc-dots"></span>
+                            <span class="toc-page">${pageNum}</span>
+                        </div>`;
+                });
+                tocContent += `
+                    </div>\`,`;
+                
+                bookData.push(tocContent, '    isToc: true ', '},');
+            }
+
+            // Add content pages
+            pages.forEach((page, index) => {
+                bookData.push('', `// Page ${index + 1}`, '{');
+                bookData.push(`    h2: "${page.h2}",`);
+                bookData.push(`    p: \`${page.p.replace(/`/g, '\\`')}\``);
+                bookData.push('},');
+            });
+
+            // Back cover
+            bookData.push('', '// Back Cover', '{ ', `    title: "${title}", `, 
+                         `    subtitle: "The End\\n\\nThank you for reading!", `, 
+                         `    author: "${author}",`, '    isCover: true,', '    isBackCover: true', '}');
+
+            return bookData;
+        }
+
+        function displayOutput(bookData, pages) {
+            const codeOutput = document.getElementById('codeOutput');
+            const outputStats = document.getElementById('outputStats');
+            const copyInstructions = document.getElementById('copyInstructions');
+            const downloadBtn = document.getElementById('downloadBtn');
+
+            // Generate code
+            const code = `const pagesContent = [\n    ${bookData.join('\n    ')}\n];`;
+            codeOutput.textContent = code;
+
+            // Update stats
+            document.getElementById('pageCount').textContent = pages.length + 3; // +3 for cover, TOC, back
+            document.getElementById('chapterCount').textContent = pages.length;
+            document.getElementById('wordCount').textContent = pages.reduce((total, page) => {
+                return total + page.p.split(' ').length;
+            }, 0);
+
+            // Show output elements
+            outputStats.style.display = 'block';
+            copyInstructions.style.display = 'block';
+            downloadBtn.style.display = 'block';
+        }
+
+        function copyToClipboard() {
+            const codeOutput = document.getElementById('codeOutput');
+            navigator.clipboard.writeText(codeOutput.textContent).then(() => {
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = '✅ Copied!';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                }, 2000);
+            });
+        }
+
+        function downloadCode() {
+            const codeOutput = document.getElementById('codeOutput');
+            const title = document.getElementById('bookTitle').value || 'book';
+            const blob = new Blob([codeOutput.textContent], { type: 'text/javascript' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${title.toLowerCase().replace(/\s+/g, '-')}-content.js`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Auto-convert on input change
+        document.getElementById('contentInput').addEventListener('input', debounce(() => {
+            if (document.getElementById('contentInput').value.trim()) {
+                convertContent();
+            }
+        }, 1000));
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+    </script>
+</body>
+</html>
